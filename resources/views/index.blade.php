@@ -293,16 +293,16 @@
 
                     <div v-else class="products-grid">
                         <div v-for="product in products" :key="product.id" class="product-card">
-                            <h3>{{ product.name }}</h3>
+                            <h3>{{ product . name }}</h3>
 
                             <div v-if="product.searchJobs && product.searchJobs.length > 0">
                                 <span class="status" :class="product.searchJobs[0].status">
-                                    {{ product.searchJobs[0].status.toUpperCase() }}
+                                    {{ product . searchJobs[0] . status . toUpperCase() }}
                                 </span>
                                 <div v-if="product.searchJobs[0].status === 'processing'">
                                     <p style="font-size: 0.85em; margin-top: 8px;">
                                         Sites checked:
-                                        {{ product.searchJobs[0].completed_sites }}/{{ product.searchJobs[0].total_sites }}
+                                        {{ product . searchJobs[0] . completed_sites }}/{{ product . searchJobs[0] . total_sites }}
                                     </p>
                                     <div class="progress-bar">
                                         <div class="progress-fill"
@@ -321,8 +321,8 @@
                                     </thead>
                                     <tbody>
                                         <tr v-for="price in product.prices" :key="price.id">
-                                            <td><strong>{{ capitalizeSource(price.source) }}</strong></td>
-                                            <td class="price-cell">${{ formatPrice(price.price) }}</td>
+                                            <td><strong>{{ capitalizeSource(price . source) }}</strong></td>
+                                            <td class="price-cell">${{ formatPrice(price . price) }}</td>
                                         </tr>
                                     </tbody>
                                 </table>

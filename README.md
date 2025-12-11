@@ -1,59 +1,64 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+## Price Comparison Tool (Laravel + SQLite + Queue)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Background job–driven price comparison prototype. Users submit a product; four background jobs simulate fetching prices from Amazon, eBay, Facebook Marketplace, and Temu. Results are stored in SQLite and exposed via a stateless REST API with a simple Vue (CDN) UI.
 
-## About Laravel
+### Prerequisites
+- PHP 8.2+ with pdo_sqlite enabled
+- Composer
+- Node not required (Vue is loaded via CDN)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### Quick start
+```bash
+git clone <repo>
+cd asm
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --force
+```
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Run the app
+Terminal 1 (web):
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Terminal 2 (queue worker):
+```bash
+php artisan queue:work
+```
 
-## Learning Laravel
+Open http://localhost:8000 to use the UI.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+### API endpoints (stateless)
+- `POST /api/products` – body: `{ "name": "iPhone 15", "search_url": "optional" }`; queues 4 jobs
+- `GET /api/products` – list products with latest prices and jobs
+- `GET /api/products/{id}` – product with full price history
+- `GET /api/prices` – list prices (filters: `product_id`, `source`)
+- `GET /api/search-jobs/{id}/progress` – job progress snapshot
+- `GET /api/health` – health check
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Sample create + fetch:
+```bash
+curl -s -X POST http://localhost:8000/api/products \
+	-H "Content-Type: application/json" \
+	-d '{"name":"iPhone 15"}'
 
-## Laravel Sponsors
+curl -s http://localhost:8000/api/products | jq
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### How it works
+1) POST `/api/products` creates `products` row and a `search_jobs` row (status `processing`, total_sites=4).
+2) Four `FetchPriceFromSite` jobs enqueue (amazon, ebay, facebook, temu).
+3) Worker runs the jobs, writes deterministic price rows to `prices`, updates `completed_sites`, marks job `completed` when done.
+4) UI polls `/api/products` and shows prices/progress; `/api/search-jobs/{id}/progress` is available for explicit polling.
 
-### Premium Partners
+### Troubleshooting
+- Prices not appearing: ensure the worker is running (`php artisan queue:work`).
+- Database errors: confirm `database/database.sqlite` exists and `pdo_sqlite` is enabled.
+- Seeing raw `{{ ... }}` in UI: hard-refresh after server restart to reload the fixed template.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Tech stack
+- Laravel 12, SQLite, database queue driver
+- Vue 3 (CDN) + Axios (CDN)
